@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect, useMemo, useRef } from "react";
 import "./App.css";
 
 const MERCHANTS = [
@@ -21,6 +21,11 @@ const TAX_GOAL = 5000;
 
 export default function App() {
   const [theme, setTheme] = useState("light");
+
+  // Apply theme to <html> so body/root variables follow it too
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
   const [balance, setBalance] = useState(INITIAL_BALANCE);
   const [showBalance, setShowBalance] = useState(true);
   const [currentPanel, setCurrentPanel] = useState("home");
@@ -28,21 +33,20 @@ export default function App() {
   const [pendingAction, setPendingAction] = useState(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [sentAmount, setSentAmount] = useState(0);
   const [slideLeft, setSlideLeft] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [startX, setStartX] = useState(0);
 
-  // Income smoothing delta
-  const delta = Math.random() > 0.5 ? `+${Math.round(Math.random() * 1000)} surplus` : `-${Math.round(
-    Math.random() * 1000
-  )} shortfall`;
+  // Income smoothing delta (fixed, matches the $400 action below)
+  const delta = "+$400 surplus";
 
-  // Balance count-up animation
+  // Balance count-up animation: 0 -> real balance
   useEffect(() => {
-    const target = Math.round(Math.random() * 10000 + 1000);
+    const target = INITIAL_BALANCE;
     let current = 0;
     const increment = target / 50;
-    const duration = 1500;
+    const duration = 1200;
     const step = duration / 50;
 
     const interval = setInterval(() => {
@@ -133,32 +137,42 @@ export default function App() {
   };
 
   // Slide to confirm
+  const slideRef = useRef(null);
+  const draggingRef = useRef(false);
+  const posRef = useRef(0);
+
   const handleStart = (e) => {
+    draggingRef.current = true;
     setDragging(true);
-    setStartX(e.touches ? e.touches[0].clientX : e.clientX);
-    setSlideLeft(0);
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    setStartX(clientX);
   };
 
   const handleMove = (e) => {
-    if (!dragging) return;
-    const currentX = e.touches ? e.touches[0].clientX : e.clientX;
-    const deltaX = currentX - startX;
-    const maxSlide = 40; // thumb width
-    let newLeft = Math.max(0, Math.min(maxSlide, startX + deltaX));
-    setSlideLeft(newLeft);
+    if (!draggingRef.current || !slideRef.current) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const rect = slideRef.current.getBoundingClientRect();
+    const thumb = 40;
+    const next = Math.max(0, Math.min(rect.width - thumb, clientX - rect.left - thumb / 2));
+    posRef.current = next;
+    setSlideLeft(next);
   };
 
   const handleEnd = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
     setDragging(false);
-    // If thumb moved past halfway, consider it confirmed
-    if (slideLeft >= 20) {
+    const rect = slideRef.current ? slideRef.current.getBoundingClientRect() : { width: 100 };
+    const threshold = (rect.width - 40) * 0.6;
+    if (posRef.current >= threshold) {
+      setSentAmount(Number(amount) || 0);
       setShowConfirm(false);
       setShowSuccess(true);
       setAmount("");
       setTimeout(() => setShowSuccess(false), 2000);
-    } else {
-      setSlideLeft(0);
     }
+    posRef.current = 0;
+    setSlideLeft(0);
   };
 
   // Quick action handlers
@@ -174,13 +188,15 @@ export default function App() {
   return (
     <div className="app" id="app" data-theme={theme}>
       {/* Skip link */}
-      <a href="#home-panel" class="skip-link">Skip to main content</a>
+      <a href="#home-panel" className="skip-link">Skip to main content</a>
 
       {/* Navigation Tabs */}
       <div className="tab-bar" role="tablist" aria-label="Main navigation">
         <button
           className={`tab ${currentPanel === "home" ? "active" : ""}`}
           role="tab"
+          aria-selected={currentPanel === "home"}
+          aria-controls="home-panel"
           data-panel="home"
           onClick={() => setCurrentPanel("home")}
         >
@@ -191,6 +207,8 @@ export default function App() {
         <button
           className={`tab ${currentPanel === "cards" ? "active" : ""}`}
           role="tab"
+          aria-selected={currentPanel === "cards"}
+          aria-controls="cards-panel"
           data-panel="cards"
           onClick={() => setCurrentPanel("cards")}
         >
@@ -201,6 +219,8 @@ export default function App() {
         <button
           className={`tab ${currentPanel === "pay" ? "active" : ""}`}
           role="tab"
+          aria-selected={currentPanel === "pay"}
+          aria-controls="pay-panel"
           data-panel="pay"
           onClick={() => setCurrentPanel("pay")}
         >
@@ -211,6 +231,8 @@ export default function App() {
         <button
           className={`tab ${currentPanel === "insights" ? "active" : ""}`}
           role="tab"
+          aria-selected={currentPanel === "insights"}
+          aria-controls="insights-panel"
           data-panel="insights"
           onClick={() => setCurrentPanel("insights")}
         >
@@ -221,6 +243,8 @@ export default function App() {
         <button
           className={`tab ${currentPanel === "profile" ? "active" : ""}`}
           role="tab"
+          aria-selected={currentPanel === "profile"}
+          aria-controls="profile-panel"
           data-panel="profile"
           onClick={() => setCurrentPanel("profile")}
         >
@@ -231,9 +255,9 @@ export default function App() {
       </div>
 
       {/* Panels */}
-      <main class="panel" id="home-panel">
-        <header class="panel-header">
-          <h1 class="skip-link">Fern</h1>
+      <main className="panel" id="home-panel" style={{ display: currentPanel === "home" ? "block" : "none" }}>
+        <header className="panel-header">
+          <h1 className="skip-link">Fern</h1>
           <div className="greeting">
             <span className="name">Hey there!</span>
             <span>Ready to smooth your income?</span>
@@ -345,7 +369,6 @@ export default function App() {
             className="quick-btn"
             data-action="request"
             onClick={() => handleQuickAction("request")}
-            style={{ ...style({ padding: "10px 12px" }), dataAction: "request" }}
           >
             Request
           </button>
@@ -353,7 +376,6 @@ export default function App() {
             className="quick-btn"
             data-action="invoice"
             onClick={() => handleQuickAction("invoice")}
-            style={{ ...style({ padding: "10px 12px" }), dataAction: "invoice" }}
           >
             Invoice
           </button>
@@ -361,7 +383,6 @@ export default function App() {
             className="quick-btn"
             data-action="topup"
             onClick={() => handleQuickAction("topup")}
-            style={{ ...style({ padding: "10px 12px" }), dataAction: "topup" }}
           >
             Top Up
           </button>
@@ -392,9 +413,7 @@ export default function App() {
                     {t.merchant}
                   </span>
                   <span className="trans-amount" style={{ color: "var(--accent)", fontWeight: "500" }}>
-                    {t.amount < 0 ? `-${Math.abs(
-                      t.amount
-                    )}` : `+${formatAmount(t.amount)}`}
+                    {t.amount < 0 ? `-${formatAmount(Math.abs(t.amount))}` : `+${formatAmount(t.amount)}`}
                   </span>
                   <span
                     className="trans-tag"
@@ -424,7 +443,7 @@ export default function App() {
                     {t.merchant}
                   </span>
                   <span className="trans-amount" style={{ color: "var(--accent)", fontWeight: "500" }}>
-                    {t.amount < 0 ? `-${Math.abs(t.amount)}` : `+${formatAmount(t.amount)}`}
+                    {t.amount < 0 ? `-${formatAmount(Math.abs(t.amount))}` : `+${formatAmount(t.amount)}`}
                   </span>
                   <span
                     className="trans-tag"
@@ -620,12 +639,13 @@ export default function App() {
         </div>
 
         <input
-          type="number"
+          type="text"
+          inputMode="numeric"
           className="amount-input"
           id="amount-input"
           placeholder="0"
           aria-label="Amount"
-          value={formatAmount(amount)}
+          value={amount ? formatAmount(amount) : ""}
           onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
           style={{
             width: "100%",
@@ -709,13 +729,24 @@ export default function App() {
         <div
           className={`confirm-sheet ${showConfirm ? "confirm-sheet-active" : "confirm-sheet-inactive"}`}
         >
-          <div className="confirm-text" style={{ fontSize: "16px", marginBottom: "16px" }}>
-            Confirm send ${formatAmount(
-              amount || 0
-            )} to Alex Mercer
+          <div className="confirm-text" style={{ fontSize: "16px", marginBottom: "16px" }}>Confirm send {formatAmount(amount ? Number(amount) : 0)} to Alex Mercer
           </div>
           <div
             className="slide-control"
+            ref={slideRef}
+            role="slider"
+            aria-label="Slide to confirm"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(slideLeft)}
+            tabIndex={0}
+            onMouseDown={handleStart}
+            onMouseMove={handleMove}
+            onMouseUp={handleEnd}
+            onMouseLeave={handleEnd}
+            onTouchStart={handleStart}
+            onTouchMove={handleMove}
+            onTouchEnd={handleEnd}
             style={{
               width: "100%",
               height: "44px",
@@ -788,10 +819,7 @@ export default function App() {
             <div className="success-title" style={{ fontSize: "20px", fontWeight: "700", marginBottom: "8px" }}>
               Sent Successfully
             </div>
-            <div className="success-desc" style={{ fontSize: "14", color: "var(--muted)", marginBottom: "20px" }}>
-              ${
-                formatAmount(amount || 0)
-              } sent to Alex Mercer
+            <div className="success-desc" style={{ fontSize: "14px", color: "var(--muted)", marginBottom: "20px" }}>{formatAmount(sentAmount)} sent to Alex Mercer
             </div>
             <button
               className="success-btn"
@@ -1014,7 +1042,7 @@ export default function App() {
                   textAlign: "right",
                 }}
               >
-                ${formatAmount(bar.amount)}
+                {formatAmount(bar.amount)}
               </div>
             </div>
           ))}
@@ -1144,13 +1172,24 @@ export default function App() {
           </div>
           <div className="sec-item" style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: "14px" }}>
             Dark Mode:
-            <span
+            <button
+              type="button"
+              role="switch"
+              aria-checked={theme === "dark"}
               className="sec-value"
-              style={{ color: "var(--fg)" }}
+              style={{
+                color: "var(--fg)",
+                background: "none",
+                border: "none",
+                font: "inherit",
+                cursor: "pointer",
+                padding: "4px 2px",
+                minHeight: "24px",
+              }}
               onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
             >
-              {theme === "light" ? "On" : "Off"}
-            </span>
+              {theme === "dark" ? "On" : "Off"}
+            </button>
           </div>
           <div className="sec-item" style={{ padding: "8px 0", borderBottom: "none", fontSize: "14px" }}>
             Notifications: <span className="sec-value" style={{ color: "var(--fg)" }}>Enabled</span>
