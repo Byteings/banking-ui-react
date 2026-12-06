@@ -1,0 +1,91 @@
+/* ============ ROOT VARIABLES ============ */
+:root {
+  /* Light mode - calm, trustworthy, warm */
+  --bg: #f8f9fa;
+  --bg-subtle: #ffffff;
+  --fg: #1e293b;
+  --muted: #64748b;
+  --accent: #0f172a;
+  --accent-warm: #1e293b;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --border: #e2e8f0;
+  --radius: 12px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Dark mode */
+[data-theme="dark"] {
+  --bg: #0f172a;
+  --bg-subtle: #1e293b;
+  --fg: #f8fafc;
+  --muted: #94a3b8;
+  --border: #334155;
+}
+
+/* ============ BASE RESET ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.5;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+a { text-decoration: none; color: inherit; }
+ul { list-style: none; }
+img, picture { max-width: 100%; display: block; }
+
+/* ============ FOCUS STATES ============ */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ============ REDUCED MOTION ============ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+}
+
+/* ============ CONFIRM SHEET TRANSITION ============ */
+.confirm-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--bg);
+  width: 100%;
+  padding: 24px;
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.confirm-sheet-active {
+  transform: translateY(0) !important;
+}
+
+.confirm-sheet-inactive {
+  transform: translateY(100%) !important;
+}
+
+/* ============ MONTH BUTTON HOVER ============ */
+.month-btn {
+  padding: 8px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.month-btn:hover:not(.active) {
+  background: #f1f5f9;
+}
+
+.month-btn.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
